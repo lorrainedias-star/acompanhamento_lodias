@@ -21,7 +21,7 @@
     --shadow:0 1px 2px rgba(38,48,42,.04),0 8px 24px rgba(38,48,42,.06);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0}
+  html,body{margin:0;padding:0;overflow-x:hidden;width:100%}
   body{background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:16px;line-height:1.45;padding:0 0 96px;-webkit-font-smoothing:antialiased}
   .wrap{max-width:520px;margin:0 auto;padding:0 18px}
   header{padding:22px 0 8px}
@@ -78,21 +78,22 @@
   .goal-row{display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:13px;color:var(--muted)}
   .goal-row input{width:46px;border:1px solid var(--line);border-radius:8px;padding:5px 6px;font-family:inherit;font-size:14px;text-align:center;color:var(--ink)}
 
-  .seg{display:flex;gap:6px;margin-bottom:10px}
-  .seg button{all:unset;cursor:pointer;flex:1;text-align:center;font-size:13px;font-weight:600;padding:9px;border-radius:10px;background:#fff;border:1px solid var(--line);color:var(--muted)}
+  .seg{display:flex;gap:6px;margin-bottom:10px;width:100%}
+  .seg button{all:unset;cursor:pointer;flex:1 1 0;min-width:0;text-align:center;font-size:13px;font-weight:600;padding:9px 2px;border-radius:10px;background:#fff;border:1px solid var(--line);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .seg button.sel{color:#fff;border-color:transparent}
   .wb-label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin:2px 0 6px}
   .field{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 13px;font-family:inherit;font-size:15px;color:var(--ink);background:#fff;margin-bottom:10px}
   .field::placeholder{color:#B4BAB2}
   textarea.field{resize:none;min-height:44px}
-  .macro-inputs{display:flex;gap:7px;margin-bottom:10px}
-  .macro-inputs input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 6px;font-family:inherit;font-size:14px;text-align:center;color:var(--ink);background:#fff}
-  .macro-inputs .mi-wrap{flex:1;text-align:center}
+  .macro-inputs{display:flex;gap:6px;margin-bottom:10px;width:100%}
+  .macro-inputs .mi-wrap{flex:1 1 0;min-width:0;text-align:center}
+  .macro-inputs input{width:100%;min-width:0;display:block;border:1px solid var(--line);border-radius:10px;padding:9px 4px;font-family:inherit;font-size:14px;text-align:center;color:var(--ink);background:#fff}
   .macro-inputs .mi-wrap span{display:block;font-size:10px;color:var(--muted);font-weight:600;margin-bottom:3px;text-transform:uppercase}
   .quick-tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
   .tag{all:unset;cursor:pointer;font-size:13.5px;font-weight:500;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:#fff}
   .tag:active{transform:scale(.97)}
-  .row2{display:flex;gap:10px}
+  .row2{display:flex;gap:10px;width:100%}
+  .row2>*{min-width:0}
   .btn-add{all:unset;cursor:pointer;display:block;text-align:center;font-weight:600;font-size:15px;border-radius:12px;padding:13px;color:#fff}
   .btn-add:active{transform:scale(.99)}
 
@@ -131,6 +132,15 @@
   .m-save{background:var(--dose);color:#fff}
   .toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;font-size:13.5px;font-weight:500;padding:10px 18px;border-radius:999px;opacity:0;transition:.25s;z-index:60;pointer-events:none}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  @media (max-width:380px){
+    .wrap{padding:0 12px}
+    .card{padding:15px;border-radius:18px}
+    .macro-inputs{gap:5px}
+    .macro-inputs input{font-size:13px;padding:8px 2px}
+    .seg button{font-size:12px;padding:9px 1px}
+    .cup{width:26px;height:33px}
+    h1{font-size:26px}
+  }
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -229,6 +239,8 @@
         <div class="mi-wrap"><span>Gord</span><input id="mF" inputmode="numeric" placeholder="0"></div>
         <div class="mi-wrap"><span>Carb</span><input id="mC" inputmode="numeric" placeholder="0"></div>
       </div>
+      <button class="btn-add" id="calcMeal" style="background:var(--exer);margin-bottom:10px">🔎 Calcular calorias e macros</button>
+      <div id="calcNote" style="font-size:12px;color:var(--muted);margin:-4px 0 10px;line-height:1.4;display:none"></div>
       <button class="btn-add" id="addMeal" style="background:var(--food)">Adicionar refeição</button>
       <div class="entries" id="mealList"></div>
     </div>
@@ -550,6 +562,66 @@ function renderExer(){
 
 function escapeHtml(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
+/* ---- ESTIMADOR DE CALORIAS/MACROS (tabela local, valores por porção comum) ---- */
+const FOODS={
+'arroz integral':[31,0.7,0.2,6.5],'arroz':[33,0.7,0.1,7.2],'feijoada':[45,3,3,2],'feijao tropeiro':[50,2.5,3,4],'feijao':[15,1,0.2,2.7],
+'farofa':[55,0.8,3,6],'macarrao':[45,1.5,0.3,9],'pure de batata':[25,0.5,1,3.5],'pure':[25,0.5,1,3.5],'batata frita':[80,1,4,10],'batata':[20,0.4,0,4.5],
+'fricasse de frango':[55,3.5,3.5,2.5],'fricasse':[55,3.5,3.5,2.5],'estrogonofe':[50,3,3.5,1.5],'strogonoff':[50,3,3.5,1.5],
+'carne moida':[45,4,3,0],'carne louca':[45,4.5,2.5,0.5],'carne de panela':[50,5,3,0],'carne':[50,5,3,0],'frango desfiado':[30,5,1,0],'frango':[35,5,1.5,0],
+'salada de maionese':[60,0.5,5,3],'maionese':[90,0.1,10,0.5],'alface':[2,0.1,0,0.3],'tomate':[4,0.2,0,0.8],'pepino':[2,0.1,0,0.5],'cenoura':[6,0.1,0,1.4],
+'couve':[3,0.3,0,0.5],'beterraba':[6,0.2,0,1.4],'milho':[12,0.4,0.2,2.6],'vagem':[5,0.3,0,1],'brocolis':[4,0.4,0,0.6],'salada':[5,0.2,0,1],
+'ovo cozido':[72,6.3,5,0.4],'ovo frito':[90,6,7,0.5],'ovo mexido':[95,6.5,7.5,0.6],'ovo':[75,6.3,5,0.4],
+'pao frances':[140,4.5,1,28],'pao de forma':[65,2,1,12],'pao integral':[70,3,1,13],'pao na chapa':[200,4.5,7,28],'pao de queijo':[70,1.5,4,6],'pao':[140,4.5,1,28],
+'esfiha':[175,8,8,19],'esfirra':[175,8,8,19],'coxinha':[180,6,10,16],'pastel':[200,5,12,18],'tapioca com queijo':[220,8,8,30],'tapioca':[130,0.3,0.3,32],
+'cuscuz nordestino':[100,2,0.5,22],'cuscuz':[100,2,0.5,22],'mucarela':[45,3,3.5,0.3],'mussarela':[45,3,3.5,0.3],'queijo':[45,3,3.5,0.3],'presunto':[20,3,0.8,0.3],
+'requeijao':[50,1.5,4.5,1],'manteiga':[35,0,4,0],'azeite':[90,0,10,0],'oleo':[90,0,10,0],'acucar':[40,0,0,10],
+'file de frango':[165,31,3.6,0],'peito de frango':[165,31,3.6,0],'coxa de frango':[130,13,8,0],'bife':[200,26,10,0],'linguica':[110,6,9,0.5],'salsicha':[60,3,5,1],'hamburguer':[250,13,18,8],
+'banana':[90,1.1,0.3,23],'maca':[68,0.3,0.2,18],'mamao':[60,0.9,0.2,15],'laranja':[62,1,0.2,15],'melancia':[45,0.9,0.2,11],'morango':[4,0.1,0,1],'uva':[3,0,0,0.8],'abacate':[160,2,15,9],'fruta':[70,1,0.3,17],
+'cafe com leite':[45,2,1.5,5],'cafe':[3,0.1,0,0.3],'leite':[120,6,6,9],'iogurte grego':[100,9,3,6],'iogurte':[75,4,2,10],'whey':[120,24,1.5,3],'vitamina':[150,4,3,25],
+'suco':[110,1,0.2,26],'refrigerante':[105,0,0,27],'coca':[105,0,0,27],'red bull':[112,0,0,27],'energetico':[112,0,0,27],'gelatina':[70,1.5,0,16],'pudim':[150,4,4,25],
+'chocolate':[135,1.5,8,15],'biscoito recheado':[55,0.6,2.3,8],'bolacha':[45,0.7,1.5,7],'bolo':[180,3,7,27],'pipoca':[30,1,0.3,6],'barra de cereal':[100,1.5,2.5,18],
+'granola':[60,1.5,2,9],'aveia':[35,1.3,0.7,6],'mel':[60,0,0,17],'misto quente':[250,12,12,25],'sanduiche':[300,14,12,32],'acai':[350,4,10,60]
+};
+const FOOD_KEYS=Object.keys(FOODS).sort((a,b)=>b.length-a.length);
+const NUMW={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,meia:0.5,meio:0.5};
+function norm(s){return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function qtyFrom(seg){
+  const m=seg.match(/(\d+(?:[.,]\d+)?)\s*([a-z]*)/);
+  if(m){const val=parseFloat(m[1].replace(',','.'));const unit=m[2];
+    if(/^(ml|mls|g|gr|kg|l|litro|litros|mililitro|mililitros)$/.test(unit))return 1;
+    return val;}
+  for(const w in NUMW){if(new RegExp('\\b'+w+'\\b').test(seg))return NUMW[w];}
+  return 1;
+}
+function matchAllFoods(seg){
+  let s=' '+seg+' ';const found=[];
+  for(const k of FOOD_KEYS){let idx=s.indexOf(k);while(idx>=0){found.push(k);s=s.slice(0,idx)+' '.repeat(k.length)+s.slice(idx+k.length);idx=s.indexOf(k);}}
+  return found;
+}
+function estimateMeal(text){
+  const segs=norm(text).split(/,|;|\n|\+|\se\s|\scom\s/);
+  const tot={kcal:0,p:0,f:0,c:0};const unmatched=[];
+  for(let seg of segs){seg=seg.trim();if(!seg)continue;
+    const qty=qtyFrom(seg);const foods=matchAllFoods(seg);
+    if(!foods.length){if(seg.replace(/[\d.,]|\b(ml|g|kg|l|colher|colheres|de|sopa|cha|copo|copos|xicara|fatia|fatias|unidade|un)\b/g,'').trim())unmatched.push(seg);continue;}
+    for(const k of foods){const v=FOODS[k];tot.kcal+=v[0]*qty;tot.p+=v[1]*qty;tot.f+=v[2]*qty;tot.c+=v[3]*qty;}
+  }
+  return {tot,unmatched};
+}
+function runCalc(){
+  const t=document.getElementById('mealText').value.trim();
+  const note=document.getElementById('calcNote');
+  if(!t){toast('Escreva a refeição primeiro');return null;}
+  const {tot,unmatched}=estimateMeal(t);
+  document.getElementById('mKcal').value=Math.round(tot.kcal)||'';
+  document.getElementById('mP').value=Math.round(tot.p)||'';
+  document.getElementById('mF').value=Math.round(tot.f)||'';
+  document.getElementById('mC').value=Math.round(tot.c)||'';
+  note.style.display='block';
+  note.innerHTML=`≈ <b>${Math.round(tot.kcal)} kcal</b> · ${Math.round(tot.p)}P · ${Math.round(tot.f)}G · ${Math.round(tot.c)}C <i>(estimativa)</i>`+(unmatched.length?`<br>Não reconheci: <b>${unmatched.map(escapeHtml).join(', ')}</b> — ajuste os números na mão se precisar.`:'');
+  return tot;
+}
+
 document.getElementById('prevDay').onclick=()=>{cursor=new Date(cursor-DAY_MS);loadDay();};
 document.getElementById('nextDay').onclick=()=>{if(isToday(cursor))return;cursor=new Date(+cursor+DAY_MS);loadDay();};
 document.getElementById('waterAdd1').onclick=()=>{day.water++;saveDay();renderWater();};
@@ -557,10 +629,14 @@ document.getElementById('waterSub1').onclick=()=>{if(day.water>0){day.water--;sa
 document.getElementById('waterGoal').onchange=e=>{day.goal=Math.max(1,Math.min(20,+e.target.value||8));saveDay();renderWater();};
 
 document.getElementById('mealSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;mealSel=b.dataset.m;[...e.currentTarget.children].forEach(x=>{x.classList.toggle('sel',x===b);x.style.background=x===b?'var(--food)':'';});};
+document.getElementById('calcMeal').onclick=runCalc;
 document.getElementById('addMeal').onclick=()=>{
   const t=document.getElementById('mealText').value.trim();if(!t){toast('Escreva o que você comeu');return;}
-  day.meals.push({id:uid(),type:mealSel,text:t,kcal:n(mKcal.value),p:n(mP.value),f:n(mF.value),c:n(mC.value),time:now()});
+  let kc=n(mKcal.value),pp=n(mP.value),ff=n(mF.value),cc=n(mC.value);
+  if(!kc&&!pp&&!ff&&!cc){const est=estimateMeal(t).tot;kc=Math.round(est.kcal);pp=Math.round(est.p);ff=Math.round(est.f);cc=Math.round(est.c);}
+  day.meals.push({id:uid(),type:mealSel,text:t,kcal:kc,p:pp,f:ff,c:cc,time:now()});
   saveDay();['mealText','mKcal','mP','mF','mC'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('calcNote').style.display='none';
   renderMeals();renderNutri();toast('Refeição registrada');
 };
 
